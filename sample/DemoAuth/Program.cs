@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+using DemoAuth.Data;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -14,7 +17,15 @@ namespace DemoAuth
     {
         public static void Main( string[] args )
         {
-            CreateHostBuilder( args ).Build().Run();
+            var host = CreateHostBuilder( args ).Build();
+
+            // Create the SQLite database and Identity schema on first run.
+            using ( var scope = host.Services.CreateScope() )
+            {
+                scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.EnsureCreated();
+            }
+
+            host.Run();
         }
 
         public static IHostBuilder CreateHostBuilder( string[] args ) =>

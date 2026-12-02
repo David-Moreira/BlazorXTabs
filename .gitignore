@@ -340,3 +340,6 @@ ASALocalRun/
 healthchecksdb
 # Claude Code local settings
 .claude/
+
+# DemoAuth SQLite database
+DemoAuth.db*

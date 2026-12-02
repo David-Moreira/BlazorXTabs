@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Reflection;
 using System.Threading.Tasks;
 
@@ -282,10 +282,11 @@ namespace BlazorXTabs
             {
                 //Off case. For when TabRemoved is bound and triggers a current page reload.
                 //Which would try to re-add the page/tab being closed.
-                if (_xTabs._tabPageRemoved is not null)
+                if (_xTabs._tabPageRemoved is XTab removedTab)
                 {
                     _xTabs._tabPageRemoved = null;
-                    return;
+                    if (removedTab.RouteUrl == GetRouteUrl())
+                        return;
                 }
 
                 var xtab = XTab.Create(_xTabs, xTabTitle, pageFragment, xTabCssClass, xTabInactiveRender, GetRouteUrl());

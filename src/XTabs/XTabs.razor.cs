@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -7,12 +7,15 @@ using System.Threading.Tasks;
 using BlazorXTabs.Configuration;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 
 namespace BlazorXTabs
 {
-    public partial class XTabs : ComponentBase
+    public partial class XTabs : ComponentBase, IDisposable
     {
         #region Private Fields
+
+        private IDisposable _locationChangingRegistration;
 
         /// <summary>
         /// All the tabs contained in this XTabs instance.
@@ -160,6 +163,26 @@ namespace BlazorXTabs
 
         #endregion Private Properties
 
+        #region Lifecycle
+
+        protected override void OnInitialized()
+        {
+            // A link click by the user (e.g. the Home NavLink while already on "/") is a real navigation:
+            // the page it opens must be (re)added, even if it is the page tab that was just closed.
+            _locationChangingRegistration = _navigationManager.RegisterLocationChangingHandler(OnLocationChanging);
+        }
+
+        private ValueTask OnLocationChanging(LocationChangingContext context)
+        {
+            if (context.IsNavigationIntercepted)
+                _tabPageRemoved = null;
+            return ValueTask.CompletedTask;
+        }
+
+        public void Dispose() => _locationChangingRegistration?.Dispose();
+
+        #endregion Lifecycle
+
         #region Public Methods
 
         /// <summary>
@@ -241,10 +264,24 @@ namespace BlazorXTabs
                 await OnTabRemoved.InvokeAsync(tab);
             }
 
-            await SetActiveAsync(nextSelected);
+            if (_tabContent.Count > 0)
+            {
+                await SetActiveAsync(nextSelected);
+            }
+            else
+            {
+                // No tabs left: don't re-activate (and navigate to) the tab that was just closed.
+                Active = null;
 
-            if (_tabContent.Count == 0 && NoTabsNavigatesToHomepage)
-                _navigationManager.NavigateTo("");
+                if (NoTabsNavigatesToHomepage)
+                {
+                    // The homepage tab itself was closed: let the route view re-add it.
+                    if (IsOnHomepage())
+                        _tabPageRemoved = null;
+
+                    _navigationManager.NavigateTo("");
+                }
+            }
 
             await NotifyStateHasChangedAsync();
         }
@@ -396,6 +433,15 @@ namespace BlazorXTabs
                 await SetActiveAsync(tab);
             if (OnTabAdded.HasDelegate)
                 await OnTabAdded.InvokeAsync(tab);
+        }
+
+        private bool IsOnHomepage()
+        {
+            var relativePath = _navigationManager.ToBaseRelativePath(_navigationManager.Uri);
+            var end = relativePath.IndexOfAny(new[] { '?', '#' });
+            if (end >= 0)
+                relativePath = relativePath[..end];
+            return relativePath.Trim('/').Length == 0;
         }
 
         private bool CannotCloseLastTab()
